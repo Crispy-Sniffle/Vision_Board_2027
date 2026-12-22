@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eee7d9">
+<title>2027 — The Year I Build My Future</title>
+<style>
+:root{
+ --paper:#f1eadc;--ink:#25313a;--muted:#68716b;--sage:#788675;--rust:#a95e4d;
+ --card:#fffaf0;--line:#d8cbb5;--shadow:0 8px 22px #3b30251c;
+}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--paper);color:var(--ink);font-family:Georgia,"Times New Roman",serif;
+ background-image:radial-gradient(#9d8c7020 .7px,transparent .7px);background-size:8px 8px}
+button,input,textarea{font:inherit}
+.topbar{position:sticky;top:0;z-index:20;background:#f1eadceF;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px clamp(12px,3vw,34px);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{font-size:14px;letter-spacing:.13em;text-transform:uppercase;font-weight:bold}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+button,.file-label{border:1px solid #b9ad98;background:#fffaf0;color:var(--ink);border-radius:7px;padding:9px 12px;cursor:pointer;font:600 13px Arial,sans-serif}
+button:hover,.file-label:hover{background:#e7dfcf}
+button.primary{background:var(--ink);color:#fffaf0;border-color:var(--ink)}
+button.active{background:#d8dfd2;border-color:#83917f}
+input[type=file]{display:none}
+main{max-width:1200px;margin:0 auto;padding:26px clamp(12px,3vw,34px) 60px}
+.hero{position:relative;text-align:center;padding:36px 18px 28px;margin:0 auto 24px;max-width:900px;background:#fff9eb;border:1px solid #d8cbb5;box-shadow:var(--shadow);transform:rotate(-.35deg)}
+.hero:before,.hero:after{content:"";position:absolute;width:100px;height:22px;background:#d6c49a99;top:-9px;left:calc(50% - 50px);transform:rotate(-2deg)}
+.hero:after{top:auto;bottom:-9px;left:12%;transform:rotate(2deg);width:78px}
+.kicker{font:700 11px Arial,sans-serif;letter-spacing:.25em;color:var(--rust);text-transform:uppercase}
+h1{font-size:clamp(38px,7vw,76px);line-height:.95;margin:13px 0 8px;letter-spacing:-.045em}
+.subtitle{font:700 clamp(12px,2vw,16px) Arial,sans-serif;letter-spacing:.22em}
+.intro{color:var(--muted);font:italic 16px Georgia,serif;margin:12px 0 0}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0}
+.hint{font:12px Arial,sans-serif;color:var(--muted)}
+.board{position:relative;min-height:650px}
+.board.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.card{position:relative;background:var(--card);padding:12px 12px 15px;box-shadow:var(--shadow);border:1px solid #d9cdbb;min-width:0;cursor:grab;user-select:none}
+.card:nth-child(3n+1){transform:rotate(-1deg)}.card:nth-child(3n+2){transform:rotate(.8deg)}.card:nth-child(3n){transform:rotate(-.45deg)}
+.card.dragging{opacity:.42;cursor:grabbing}
+.card.selected{outline:2px dashed var(--rust);outline-offset:4px}
+.card img{width:100%;height:190px;object-fit:cover;display:block;background:#e4ddcf;border:1px solid #e0d6c7}
+.card h2{font-size:23px;margin:12px 0 5px;line-height:1.05}
+.card .phrase{font:italic 15px Georgia,serif;color:#59665b;margin:0 0 7px}
+.card .goal{font:13px/1.45 Arial,sans-serif;color:#555c59;margin:0}
+.tag{position:absolute;top:7px;right:7px;background:#fff9e9dd;padding:4px 7px;font:700 9px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.card-tools{display:flex;gap:5px;justify-content:flex-end;margin-top:10px}
+.card-tools button{padding:5px 8px;font-size:11px}
+.board.canvas{display:block;min-height:880px;background:#e8e0d1;border:1px dashed #c3b59f;overflow:auto}
+.board.canvas .card{position:absolute;width:clamp(220px,28%,300px);touch-action:none}
+.board.canvas .card:nth-child(3n+1),.board.canvas .card:nth-child(3n+2),.board.canvas .card:nth-child(3n){transform:none}
+.board.canvas .card img{height:160px}
+.board.canvas .card .resize{position:absolute;right:3px;bottom:3px;width:17px;height:17px;border-right:3px solid #a99b84;border-bottom:3px solid #a99b84;cursor:nwse-resize}
+.empty{grid-column:1/-1;text-align:center;padding:55px 20px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font:italic 14px Georgia,serif;margin:34px 0}
+dialog{border:1px solid var(--line);border-radius:12px;background:#fffaf0;color:var(--ink);width:min(560px,calc(100% - 24px));padding:0;box-shadow:0 20px 70px #20170e55}
+dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
+.modal-head{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-body{padding:18px 20px;display:grid;gap:12px}
+.field{display:grid;gap:5px;font:12px Arial,sans-serif;color:#5c655e}
+.field input,.field textarea{width:100%;border:1px solid #cfc2ad;border-radius:6px;background:#fffdf7;padding:10px;color:var(--ink);font:14px Arial,sans-serif}
+.field textarea{min-height:75px;resize:vertical}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 20px 18px}
+.status{font:11px Arial,sans-serif;color:#63725f}
+@media(max-width:800px){.board.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card img{height:160px}}
+@media(max-width:540px){.board.grid{grid-template-columns:1fr}.hero{padding:28px 10px}.board.canvas{min-height:1150px}.board.canvas .card{width:78%!important}.card h2{font-size:21px}}
+@media print{
+ body{background:#fff}.topbar,.toolbar,.card-tools,.hint,footer{display:none!important}
+ main{max-width:none;padding:0}.hero{box-shadow:none;margin:0 auto 15px}
+ .board.grid{grid-template-columns:repeat(3,1fr);gap:10px}
+ .card{break-inside:avoid;box-shadow:none}.card img{height:130px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="brand">✦ My 2027 vision board</div>
+ <div class="actions">
+  <button id="gridBtn" class="active" type="button">Grid view</button>
+  <button id="canvasBtn" type="button">Free-form canvas</button>
+  <button id="addBtn" class="primary" type="button">＋ Add card</button>
+  <button id="printBtn" type="button">Print / PDF</button>
+  <button id="exportBtn" type="button">Export backup</button>
+  <label class="file-label" for="importFile">Import backup</label><input id="importFile" type="file" accept="application/json">
+ </div>
+</header>
+<main>
+ <section class="hero">
+  <div class="kicker">A new chapter · 2027</div>
+  <h1>2027</h1>
+  <div class="subtitle">BUILD · EXPLORE · EVOLVE</div>
+  <p class="intro" contenteditable="true" spellcheck="false" title="Click to edit this line">The year I build my future.</p>
+ </section>
+ <div class="toolbar">
+  <div class="hint" id="modeHint">Grid view · Drag cards to reorder. Select Edit to change a card.</div>
+  <div class="status" id="saveStatus" aria-live="polite">Your board saves automatically in this browser.</div>
+ </div>
+ <section id="board" class="board grid" aria-label="Your vision board"></section>
+ <footer>Dream big. Plan well. Make it happen.</footer>
+</main>
+
+<dialog id="editor">
+ <div class="modal-head"><strong id="dialogTitle">Edit vision card</strong><button id="closeBtn" type="button">✕</button></div>
+ <form id="cardForm">
+  <div class="modal-body">
+   <label class="field">Card title<input id="titleInput" maxlength="60" required></label>
+   <label class="field">Short phrase<input id="phraseInput" maxlength="100"></label>
+   <label class="field">Description<textarea id="goalInput" maxlength="300"></textarea></label>
+   <label class="field">Image URL (optional)<input id="urlInput" type="url" placeholder="https://…"></label>
+   <label class="field">Or upload an image<input id="imageInput" type="file" accept="image/*"></label>
+   <div class="hint">Tip: uploaded images stay in this browser's saved board. Large images may use significant browser storage.</div>
+  </div>
+  <div class="modal-actions"><button id="cancelBtn" type="button">Cancel</button><button class="primary" type="submit">Save card</button></div>
+ </form>
+</dialog>
+<script>
+const starter = [
+ {id:"career",title:"IT Career",phrase:"Build a career worth being proud of.",goal:"Secure a good IT job, gain practical experience and keep developing my technical skills.",tag:"Career",image:"https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=900"},
+ {id:"ai",title:"AI & Automation",phrase:"Create, automate and innovate.",goal:"Learn AI deeply. Build and deploy useful AI agents that make work more efficient.",tag:"Innovation",image:"https://images.unsplash.com/photo-1677442136019-21780ecad995?w=900"},
+ {id:"travel",title:"Explore the World",phrase:"More places. More experiences.",goal:"Visit the Netherlands and, hopefully, Kazakhstan. Collect new experiences and memories.",tag:"Adventure",image:"https://images.unsplash.com/photo-1512470876302-972faa2aa9a4?w=900"},
+ {id:"fitness",title:"Fitness & Strength",phrase:"Discipline over excuses.",goal:"Build strength, stay consistent with training and work towards defined abs.",tag:"Wellbeing",image:"https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900"},
+ {id:"learning",title:"French & Violin",phrase:"Never stop learning.",goal:"Become confident in French and begin learning to play the violin.",tag:"Learning",image:"https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=900"},
+ {id:"finance",title:"Financial Growth",phrase:"Build wealth with intention.",goal:"Invest more thoughtfully and strengthen my long-term financial knowledge.",tag:"Finance",image:"https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900"}
+];
+const board=document.getElementById("board"), editor=document.getElementById("editor");
+let cards=load(), mode="grid", editId=null, dragId=null, imageData=null;
+function load(){try{const v=JSON.parse(localStorage.getItem("visionBoard2027"));return Array.isArray(v)&&v.length?v:starter.map(x=>({...x}));}catch{return starter.map(x=>({...x}));}}
+function save(){try{localStorage.setItem("visionBoard2027",JSON.stringify(cards));document.getElementById("saveStatus").textContent="Saved in this browser · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){document.getElementById("saveStatus").textContent="Storage is full. Export a backup and use smaller images.";}}
+function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function render(){
+ board.className="board "+mode;
+ board.innerHTML="";
+ cards.forEach((c,i)=>{
+  const el=document.createElement("article");el.className="card";el.draggable=mode==="grid";el.dataset.id=c.id;
+  if(mode==="canvas"){el.style.left=(c.x??(3+(i%3)*32))+"%";el.style.top=(c.y??(3+Math.floor(i/3)*43))+"%";el.style.width=(c.w??28)+"%";}
+  el.innerHTML=`<span class="tag">${esc(c.tag||"Vision")}</span>
+   <img src="${esc(c.image||"")}" alt="${esc(c.title)}" onerror="this.style.opacity='.2';this.alt='Add an image using Edit';">
+   <h2>${esc(c.title)}</h2><p class="phrase">${esc(c.phrase||"")}</p><p class="goal">${esc(c.goal||"")}</p>
+   <div class="card-tools"><button type="button" data-edit="${esc(c.id)}">Edit</button><button type="button" data-delete="${esc(c.id)}">Delete</button></div>
+   ${mode==="canvas"?'<span class="resize" title="Resize card"></span>':""}`;
+  board.appendChild(el);
+ });
+ document.getElementById("gridBtn").classList.toggle("active",mode==="grid");
+ document.getElementById("canvasBtn").classList.toggle("active",mode==="canvas");
+ document.getElementById("modeHint").textContent=mode==="grid"?"Grid view · Drag cards to reorder. Select Edit to change a card.":"Free-form canvas · Drag cards to position them; use the bottom-right handle to resize.";
+}
+function openEditor(id){editId=id;imageData=null;const c=cards.find(x=>x.id===id)||{title:"",phrase:"",goal:"",tag:"New idea",image:""};document.getElementById("dialogTitle").textContent=id?"Edit vision card":"Add a vision card";titleInput.value=c.title;phraseInput.value=c.phrase;goalInput.value=c.goal;urlInput.value=c.image?.startsWith("data:")?"":(c.image||"");imageInput.value="";editor.showModal();}
+const titleInput=document.getElementById("titleInput"),phraseInput=document.getElementById("phraseInput"),goalInput=document.getElementById("goalInput"),urlInput=document.getElementById("urlInput"),imageInput=document.getElementById("imageInput");
+document.getElementById("addBtn").onclick=()=>openEditor(null);
+document.getElementById("closeBtn").onclick=()=>editor.close();
+document.getElementById("cancelBtn").onclick=()=>editor.close();
+document.getElementById("gridBtn").onclick=()=>{mode="grid";render();};
+document.getElementById("canvasBtn").onclick=()=>{mode="canvas";render();};
+document.getElementById("printBtn").onclick=()=>window.print();
+document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(cards,null,2)],{type:"application/json"});download(blob,"my-2027-vision-board.json");};
+document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();cards=data;save();render();}catch{alert("That backup file could not be read.");}e.target.value="";};
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
+imageInput.onchange=()=>{const f=imageInput.files[0];if(!f)return;if(f.size>2_500_000){alert("Please choose an image smaller than 2.5 MB for reliable browser saving.");imageInput.value="";return;}const r=new FileReader();r.onload=()=>imageData=r.result;r.readAsDataURL(f);};
+document.getElementById("cardForm").onsubmit=e=>{e.preventDefault();let c=cards.find(x=>x.id===editId);if(!c){c={id:crypto.randomUUID(),tag:"My goal"};cards.push(c);}c.title=titleInput.value.trim();c.phrase=phraseInput.value.trim();c.goal=goalInput.value.trim();if(imageData)c.image=imageData;else if(urlInput.value.trim())c.image=urlInput.value.trim();save();render();editor.close();};
+board.addEventListener("click",e=>{const ed=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(ed)openEditor(ed.dataset.edit);if(del&&confirm("Delete this card?")){cards=cards.filter(c=>c.id!==del.dataset.delete);save();render();}});
+board.addEventListener("dragstart",e=>{const el=e.target.closest(".card");if(!el||mode!=="grid")return;dragId=el.dataset.id;el.classList.add("dragging");e.dataTransfer.effectAllowed="move";});
+board.addEventListener("dragend",e=>{const el=e.target.closest(".card");if(el)el.classList.remove("dragging");dragId=null;});
+board.addEventListener("dragover",e=>{if(mode!=="grid"||!dragId)return;e.preventDefault();const target=e.target.closest(".card");if(!target||target.dataset.id===dragId)return;const from=cards.findIndex(c=>c.id===dragId),to=cards.findIndex(c=>c.id===target.dataset.id);const [item]=cards.splice(from,1);cards.splice(to,0,item);render();});
+let moving=null;
+board.addEventListener("pointerdown",e=>{if(mode!=="canvas")return;const card=e.target.closest(".card");if(!card||e.target.closest("button"))return;const c=cards.find(x=>x.id===card.dataset.id);if(!c)return;const rect=board.getBoundingClientRect();const isResize=e.target.classList.contains("resize");moving={id:c.id,startX:e.clientX,startY:e.clientY,x:c.x??parseFloat(card.style.left),y:c.y??parseFloat(card.style.top),w:c.w??parseFloat(card.style.width),rect,isResize};card.setPointerCapture(e.pointerId);});
+board.addEventListener("pointermove",e=>{if(!moving)return;const c=cards.find(x=>x.id===moving.id);const dx=(e.clientX-moving.startX)/moving.rect.width*100,dy=(e.clientY-moving.startY)/moving.rect.height*100;if(moving.isResize)c.w=Math.max(20,Math.min(48,moving.w+dx));else{c.x=Math.max(0,Math.min(72,moving.x+dx));c.y=Math.max(0,Math.min(85,moving.y+dy));}const el=board.querySelector(`[data-id="${moving.id}"]`);if(el){el.style.left=c.x+"%";el.style.top=c.y+"%";el.style.width=c.w+"%";}});
+board.addEventListener("pointerup",()=>{if(moving){save();moving=null;}});
+document.querySelector(".intro").addEventListener("input",e=>{localStorage.setItem("visionBoardSubtitle",e.target.textContent);});
+document.querySelector(".intro").textContent=localStorage.getItem("visionBoardSubtitle")||"The year I build my future.";
+render();save();
+</script>
+</body>
+</html>
