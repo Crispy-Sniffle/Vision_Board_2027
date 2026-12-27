@@ -129,10 +129,10 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // Add your Supabase Project URL and Publishable Key below. Never use a Secret Key here.
-const SUPABASE_URL = "https://eunbfiphyjpgravuvrht.supabase.co";
+const SUPABASE_URL = "https://eunbfiphyjpgravuvrht.visionBoardClient.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_7xxJJNeOKdPQjoG6BB2sUQ_8vZJgtS5";
 const supabaseConfigured = !SUPABASE_URL.includes("PASTE_") && !SUPABASE_PUBLISHABLE_KEY.includes("PASTE_");
-const supabase = supabaseConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
+const visionBoardClient = supabaseConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
 
 const starter = [
  {id:"career",title:"IT Career",phrase:"Build a career worth being proud of.",goal:"Secure a good IT job, gain practical experience and keep developing my technical skills.",tag:"Career",image:"https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=900"},
@@ -176,27 +176,27 @@ board.addEventListener("pointermove",e=>{if(!moving)return;const c=cards.find(x=
 board.addEventListener("pointerup",()=>{if(moving){save();moving=null;}});
 document.querySelector(".intro").addEventListener("input",e=>{localStorage.setItem("visionBoardSubtitle",e.target.textContent);});document.querySelector(".intro").textContent=localStorage.getItem("visionBoardSubtitle")||"The year I build my future.";
 
-async function syncToCloud(){if(!currentUser||!supabase)return;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
+async function syncToCloud(){if(!currentUser||!visionBoardClient)return;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
  try{const rows=cards.map((c,i)=>({id:isUuid(c.id)?c.id:crypto.randomUUID(),user_id:currentUser.id,title:c.title,phrase:c.phrase||"",goal:c.goal||"",tag:c.tag||"",image:c.image||"",position:i,x:c.x??null,y:c.y??null,w:c.w??null}));
   // Keep IDs stable in the browser after converting older starter-card IDs.
   rows.forEach((r,i)=>cards[i].id=r.id);
-  const {error:delError}=await supabase.from("vision_board_cards").delete().eq("user_id",currentUser.id);if(delError)throw delError;
-  if(rows.length){const {error}=await supabase.from("vision_board_cards").insert(rows);if(error)throw error;}
+  const {error:delError}=await visionBoardClient.from("vision_board_cards").delete().eq("user_id",currentUser.id);if(delError)throw delError;
+  if(rows.length){const {error}=await visionBoardClient.from("vision_board_cards").insert(rows);if(error)throw error;}
   localSave();status.textContent="Synced to your Supabase account · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
  }catch(err){console.error(err);status.textContent="Cloud sync failed: "+(err.message||"Check your connection and table permissions.");}}
 function isUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v||"");}
 async function loadCloudBoard(user){currentUser=user;document.getElementById("signOutBtn").hidden=false;document.getElementById("signInBtn").hidden=true;document.getElementById("signUpBtn").hidden=true;document.getElementById("authEmail").disabled=true;document.getElementById("authPassword").disabled=true;setAuthStatus("Signed in as "+user.email+". Loading your cloud board…");
- const {data,error}=await supabase.from("vision_board_cards").select("*").eq("user_id",user.id).order("position");if(error){setAuthStatus("Could not load your board: "+error.message);return;}
+ const {data,error}=await visionBoardClient.from("vision_board_cards").select("*").eq("user_id",user.id).order("position");if(error){setAuthStatus("Could not load your board: "+error.message);return;}
  if(data&&data.length){cards=data.map(r=>({id:r.id,title:r.title,phrase:r.phrase,goal:r.goal,tag:r.tag,image:r.image,x:r.x,y:r.y,w:r.w}));localSave();render();document.getElementById("saveStatus").textContent="Loaded from your cloud account.";}
  else{setAuthStatus("Your cloud board is empty. Uploading the cards currently saved in this browser…");await syncToCloud();}
  setAuthStatus("Cloud sync is active for "+user.email+".");}
 async function initAuth(){if(!supabaseConfigured){setAuthStatus("Add your Supabase Project URL and Publishable Key in the code to enable cloud sync.");return;}
- const {data:{session}}=await supabase.auth.getSession();if(session?.user)await loadCloudBoard(session.user);
- supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user){setTimeout(()=>loadCloudBoard(session.user),0);}else{currentUser=null;document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
+ const {data:{session}}=await visionBoardClient.auth.getSession();if(session?.user)await loadCloudBoard(session.user);
+ visionBoardClient.auth.onAuthStateChange((_event,session)=>{if(session?.user){setTimeout(()=>loadCloudBoard(session.user),0);}else{currentUser=null;document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
 }
-document.getElementById("signInBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){setAuthStatus("Enter your email address and password first.");return;}setAuthStatus("Signing in…");const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setAuthStatus(error.message);};
-document.getElementById("signUpBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){setAuthStatus("Enter your email and a password of at least 8 characters.");return;}setAuthStatus("Creating your account…");const {data,error}=await supabase.auth.signUp({email,password});if(error)setAuthStatus(error.message);else if(data.session)setAuthStatus("Account created. Signing you in…");else setAuthStatus("Account created. Check your email for a confirmation link, then return here and sign in.");};
-document.getElementById("signOutBtn").onclick=async()=>{const {error}=await supabase.auth.signOut();if(error)setAuthStatus(error.message);};
+document.getElementById("signInBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){setAuthStatus("Enter your email address and password first.");return;}setAuthStatus("Signing in…");const {error}=await visionBoardClient.auth.signInWithPassword({email,password});if(error)setAuthStatus(error.message);};
+document.getElementById("signUpBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){setAuthStatus("Enter your email and a password of at least 8 characters.");return;}setAuthStatus("Creating your account…");const {data,error}=await visionBoardClient.auth.signUp({email,password});if(error)setAuthStatus(error.message);else if(data.session)setAuthStatus("Account created. Signing you in…");else setAuthStatus("Account created. Check your email for a confirmation link, then return here and sign in.");};
+document.getElementById("signOutBtn").onclick=async()=>{const {error}=await visionBoardClient.auth.signOut();if(error)setAuthStatus(error.message);};
 render();localSave();initAuth();
 </script>
 </body>
