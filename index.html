@@ -146,6 +146,15 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
  .print-card .steps{font:7pt/1.2 Arial,sans-serif;margin:1mm 0 0;padding-left:3mm;overflow-wrap:anywhere}
  .print-foot{text-align:center;font:7pt Arial,sans-serif;letter-spacing:2px;margin-top:3mm}
 }
+
+/* Dragging by the photo, and a readable canvas on small screens */
+.card img{-webkit-user-drag:none}
+@media(max-width:700px){
+ .board.canvas{display:grid;gap:20px;padding:14px;height:auto!important;min-height:0}
+ .board.canvas .card{position:relative;left:auto!important;top:auto!important;width:100%!important;touch-action:auto}
+ .board.canvas .card .resize{display:none}
+}
+@media print{.print-card.no-photo{padding-top:11mm}}
 </style>
 </head>
 <body>
@@ -223,20 +232,14 @@ const starter = [
  {id:"ai",title:"AI & Automation",phrase:"Create, automate and innovate.",goal:"Learn AI deeply. Build and deploy useful AI agents that make work more efficient.",tag:"Innovation",image:"https://images.unsplash.com/photo-1677442136019-21780ecad995?w=900"},
  {id:"travel",title:"Explore the World",phrase:"More places. More experiences.",goal:"Visit the Netherlands and, hopefully, Kazakhstan. Collect new experiences and memories.",tag:"Adventure",image:"https://images.unsplash.com/photo-1512470876302-972faa2aa9a4?w=900"},
  {id:"fitness",title:"Fitness & Strength",phrase:"Discipline over excuses.",goal:"Build strength, stay consistent with training and work towards defined abs.",tag:"Wellbeing",image:"https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900"},
- {id:"learning",title:"French & Violin",phrase:"Never stop learning.",goal:"Become confident in French and begin learning to play the violin.",tag:"Learning",image:"https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=900"},
+ {id:"learning",title:"French & Violin",phrase:"Never stop learning.",goal:"Become confident in French and begin learning to play the violin.",tag:"Learning",image:"https://images.unsplash.com/photo-1612225330812-01a9c6b355ec?w=900"},
  {id:"finance",title:"Financial Growth",phrase:"Build wealth with intention.",goal:"Invest more thoughtfully and strengthen my long-term financial knowledge.",tag:"Finance",image:"https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900"}
 ];
+const smallScreen=matchMedia("(max-width:700px)");
 const board=document.getElementById("board"), editor=document.getElementById("editor");
 let cards=[], mode="grid", editId=null, dragId=null, imageData=null, currentUser=null, syncTimer=null;
+let unsaved=false, syncRunning=null;
 let publicCards=starter.map(x=>({...x})), publicOwnerId=null, viewingPublic=true, actionCard=null, loadVersion=0, cloudLoaded=false;
-const plans={
-career:["Refine my CV and professional portfolio","Apply for suitable IT and AI roles","Build and showcase practical projects","Prepare for technical interviews"],
-ai:["Learn the fundamentals of AI agents","Choose a real workflow to automate","Build and test an agent","Deploy and document the project"],
-travel:["Research destinations in the Netherlands and Kazakhstan","Check current visa requirements","Create a travel budget","Shortlist places to visit"],
-fitness:["Establish a consistent training routine","Plan balanced meals and recovery","Track strength and consistency","Review progress regularly"],
-learning:["Practise French regularly","Find beginner violin lessons","Schedule weekly practice","Review progress each month"],
-finance:["Review my income and expenses","Set a monthly savings target","Learn about investment risks and options","Review my progress regularly"]
-};
 const defaultPlans=[
  ["Refine my CV","Apply for suitable IT and AI roles","Build and showcase practical projects","Prepare for technical interviews"],
  ["Learn the fundamentals of AI agents","Choose a real workflow to automate","Build and test an agent","Deploy and document the project"],
@@ -246,8 +249,9 @@ const defaultPlans=[
  ["Review my income and expenses","Set a monthly savings target","Learn about investment risks and options","Review my progress regularly"]
 ];
 starter.forEach((c,i)=>c.steps=defaultPlans[i]);
-function cloneCards(list){return list.map(c=>({...c,steps:Array.isArray(c.steps)?[...c.steps]:[]}));}
-function stepsFor(c){return Array.isArray(c.steps)&&c.steps.length?c.steps:(plans[c.id]||[]);}
+function cloneCards(list){return list.map(c=>({...c,steps:Array.isArray(c.steps)?[...c.steps]:null}));}
+// Cards saved before action steps existed use the starter plan with the same title.
+function stepsFor(c){if(Array.isArray(c.steps))return c.steps;const i=starter.findIndex(s=>s.id===c.id||s.title===c.title);return i<0?[]:defaultPlans[i];}
 function canEdit(){return !!currentUser&&!viewingPublic&&cloudLoaded;}
 function updateMode(){
  const edit=canEdit(), owner=!!currentUser&&currentUser.id===publicOwnerId;
@@ -261,16 +265,19 @@ function updateMode(){
 }
 function load(){try{const v=JSON.parse(localStorage.getItem("visionBoard2027:"+currentUser?.id));return Array.isArray(v)&&v.length?v:starter.map(x=>({...x}));}catch{return starter.map(x=>({...x}));}}
 function localSave(){if(!canEdit())return;try{localStorage.setItem("visionBoard2027:"+currentUser?.id,JSON.stringify(cards));document.getElementById("saveStatus").textContent="Saved in this browser · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){document.getElementById("saveStatus").textContent="Storage is full. Export a backup and use smaller images.";}}
-function save(){if(!canEdit())return;localSave();if(currentUser){clearTimeout(syncTimer);syncTimer=setTimeout(syncToCloud,650);}}
+function save(){if(!canEdit())return;localSave();unsaved=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncToCloud,650);}
+const defaultSubtitle="The year I build my future.";
+function showSubtitle(){let t=null;if(canEdit()){try{t=localStorage.getItem("visionBoardSubtitle:"+currentUser.id);}catch{}}document.querySelector(".intro").textContent=t||defaultSubtitle;}
 function setAuthStatus(message){document.getElementById("authStatus").textContent=message;}
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function render(){
- board.className="board "+mode;board.innerHTML="";updateMode();
+ board.className="board "+mode;board.innerHTML="";updateMode();showSubtitle();
+ const rows=Math.max(2,Math.ceil(cards.length/3));board.style.height=mode==="canvas"?rows*440+"px":"";
  cards.forEach((c,i)=>{const el=document.createElement("article");el.className="card";el.draggable=mode==="grid"&&canEdit();el.dataset.id=c.id;
-  if(mode==="canvas"){el.style.left=(c.x??(3+(i%3)*32))+"%";el.style.top=(c.y??(3+Math.floor(i/3)*43))+"%";el.style.width=(c.w??28)+"%";}
-  el.innerHTML=`<span class="tag">${esc(c.tag||"Vision")}</span><img src="${esc(c.image||"")}" alt="${esc(c.title)}" onerror="this.style.opacity='.2';this.alt='Add an image using Edit';"><h2>${esc(c.title)}</h2><p class="phrase">${esc(c.phrase||"")}</p><p class="goal">${esc(c.goal||"")}</p><button class="action-btn" type="button" data-action="${esc(c.id)}">✦ From vision to reality</button>${canEdit()?`<div class="card-tools"><button type="button" data-edit="${esc(c.id)}">Edit</button><button type="button" data-delete="${esc(c.id)}">Delete</button></div>`:""}${mode==="canvas"&&canEdit()?'<span class="resize" title="Resize card"></span>':""}`;board.appendChild(el);});
+  if(mode==="canvas"){el.style.left=(c.x??(3+(i%3)*32))+"%";el.style.top=(c.y??(Math.floor(i/3)+.05)*100/rows)+"%";el.style.width=(c.w??28)+"%";}
+  el.innerHTML=`<span class="tag">${esc(c.tag||"Vision")}</span><img draggable="false" src="${esc(c.image||"")}" alt="${esc(c.title)}" onerror="this.style.opacity='.2';this.alt='Add an image using Edit';"><h2>${esc(c.title)}</h2><p class="phrase">${esc(c.phrase||"")}</p><p class="goal">${esc(c.goal||"")}</p><button class="action-btn" type="button" data-action="${esc(c.id)}">✦ From vision to reality</button>${canEdit()?`<div class="card-tools"><button type="button" data-edit="${esc(c.id)}">Edit</button><button type="button" data-delete="${esc(c.id)}">Delete</button></div>`:""}${mode==="canvas"&&canEdit()?'<span class="resize" title="Resize card"></span>':""}`;board.appendChild(el);});
  document.getElementById("gridBtn").classList.toggle("active",mode==="grid");document.getElementById("canvasBtn").classList.toggle("active",mode==="canvas");
- document.getElementById("modeHint").textContent=canEdit()?(mode==="grid"?"Grid view · Drag cards to reorder. Select Edit to change a card.":"Free-form canvas · Drag cards to position them; use the bottom-right handle to resize."):"Explore this board and open any action plan. Sign in to create your own.";
+ document.getElementById("modeHint").textContent=canEdit()?(mode==="grid"?"Grid view · Drag cards to reorder. Select Edit to change a card.":smallScreen.matches?"Free-form canvas · Use a wider screen to move and resize cards.":"Free-form canvas · Drag cards to position them; use the bottom-right handle to resize."):"Explore this board and open any action plan. Sign in to create your own.";
 }
 function openEditor(id){if(!canEdit())return;editId=id;imageData=null;const c=cards.find(x=>x.id===id)||{title:"",phrase:"",goal:"",tag:"New idea",image:""};document.getElementById("dialogTitle").textContent=id?"Edit vision card":"Add a vision card";titleInput.value=c.title;phraseInput.value=c.phrase;goalInput.value=c.goal;document.getElementById("stepsInput").value=stepsFor(c).join("\n");urlInput.value=c.image?.startsWith("data:")?"":(c.image||"");imageInput.value="";editor.showModal();}
 const titleInput=document.getElementById("titleInput"),phraseInput=document.getElementById("phraseInput"),goalInput=document.getElementById("goalInput"),urlInput=document.getElementById("urlInput"),imageInput=document.getElementById("imageInput");
@@ -283,37 +290,42 @@ imageInput.onchange=()=>{const f=imageInput.files[0];if(!f)return;if(f.size>2_50
 document.getElementById("cardForm").onsubmit=e=>{e.preventDefault();if(!canEdit())return;let c=cards.find(x=>x.id===editId);if(!c){c={id:crypto.randomUUID(),tag:"My goal"};cards.push(c);}c.title=titleInput.value.trim();c.phrase=phraseInput.value.trim();c.goal=goalInput.value.trim();c.steps=document.getElementById("stepsInput").value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,12);if(imageData)c.image=imageData;else if(urlInput.value.trim())c.image=urlInput.value.trim();save();render();editor.close();};
 board.addEventListener("click",e=>{const act=e.target.closest("[data-action]"),ed=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(act)openAction(act.dataset.action);if(!canEdit())return;if(ed)openEditor(ed.dataset.edit);if(del&&confirm("Delete this card?")){cards=cards.filter(c=>c.id!==del.dataset.delete);save();render();}});
 board.addEventListener("dragstart",e=>{const el=e.target.closest(".card");if(!el||mode!=="grid"||!canEdit())return;dragId=el.dataset.id;el.classList.add("dragging");e.dataTransfer.effectAllowed="move";});
-board.addEventListener("dragend",e=>{const el=e.target.closest(".card");if(el)el.classList.remove("dragging");dragId=null;});
-board.addEventListener("dragover",e=>{if(mode!=="grid"||!dragId||!canEdit())return;e.preventDefault();const target=e.target.closest(".card");if(!target||target.dataset.id===dragId)return;const from=cards.findIndex(c=>c.id===dragId),to=cards.findIndex(c=>c.id===target.dataset.id);const [item]=cards.splice(from,1);cards.splice(to,0,item);render();});
+board.addEventListener("dragend",e=>{const el=e.target.closest(".card");if(el)el.classList.remove("dragging");if(dragId){dragId=null;save();}});
+board.addEventListener("dragover",e=>{if(mode!=="grid"||!dragId||!canEdit())return;e.preventDefault();const target=e.target.closest(".card");if(!target||target.dataset.id===dragId)return;const from=cards.findIndex(c=>c.id===dragId),to=cards.findIndex(c=>c.id===target.dataset.id);if(from<0||to<0)return;const [item]=cards.splice(from,1);cards.splice(to,0,item);const el=[...board.children].find(x=>x.dataset.id===dragId);if(from<to)target.after(el);else target.before(el);});
 let moving=null;
-board.addEventListener("pointerdown",e=>{if(mode!=="canvas"||!canEdit())return;const card=e.target.closest(".card");if(!card||e.target.closest("button"))return;const c=cards.find(x=>x.id===card.dataset.id);if(!c)return;const rect=board.getBoundingClientRect();const isResize=e.target.classList.contains("resize");moving={id:c.id,startX:e.clientX,startY:e.clientY,x:c.x??parseFloat(card.style.left),y:c.y??parseFloat(card.style.top),w:c.w??parseFloat(card.style.width),rect,isResize};card.setPointerCapture(e.pointerId);});
-board.addEventListener("pointermove",e=>{if(!moving||!canEdit())return;const c=cards.find(x=>x.id===moving.id);const dx=(e.clientX-moving.startX)/moving.rect.width*100,dy=(e.clientY-moving.startY)/moving.rect.height*100;if(moving.isResize)c.w=Math.max(20,Math.min(48,moving.w+dx));else{c.x=Math.max(0,Math.min(72,moving.x+dx));c.y=Math.max(0,Math.min(85,moving.y+dy));}const el=board.querySelector(`[data-id="${moving.id}"]`);if(el){el.style.left=c.x+"%";el.style.top=c.y+"%";el.style.width=c.w+"%";}});
-board.addEventListener("pointerup",()=>{if(moving){save();moving=null;}});
-document.querySelector(".intro").addEventListener("input",e=>{if(canEdit())localStorage.setItem("visionBoardSubtitle:"+currentUser.id,e.target.textContent);});document.querySelector(".intro").textContent="The year I build my future.";
+board.addEventListener("pointerdown",e=>{if(mode!=="canvas"||!canEdit()||smallScreen.matches)return;const card=e.target.closest(".card");if(!card||e.target.closest("button"))return;const c=cards.find(x=>x.id===card.dataset.id);if(!c)return;const rect=board.getBoundingClientRect();const isResize=e.target.classList.contains("resize");moving={id:c.id,startX:e.clientX,startY:e.clientY,x:c.x??parseFloat(card.style.left),y:c.y??parseFloat(card.style.top),w:c.w??parseFloat(card.style.width),maxX:Math.max(0,100-card.offsetWidth/rect.width*100),maxY:Math.max(0,100-card.offsetHeight/rect.height*100),rect,isResize};card.setPointerCapture(e.pointerId);});
+board.addEventListener("pointermove",e=>{if(!moving||!canEdit())return;const c=cards.find(x=>x.id===moving.id);const dx=(e.clientX-moving.startX)/moving.rect.width*100,dy=(e.clientY-moving.startY)/moving.rect.height*100;if(moving.isResize)c.w=Math.max(20,Math.min(48,moving.w+dx));else{c.x=Math.max(0,Math.min(moving.maxX,moving.x+dx));c.y=Math.max(0,Math.min(moving.maxY,moving.y+dy));}const el=board.querySelector(`[data-id="${moving.id}"]`);if(el){el.style.left=c.x+"%";el.style.top=c.y+"%";el.style.width=c.w+"%";}});
+["pointerup","pointercancel"].forEach(t=>board.addEventListener(t,()=>{if(moving){save();moving=null;}}));
+document.querySelector(".intro").addEventListener("input",e=>{if(canEdit())localStorage.setItem("visionBoardSubtitle:"+currentUser.id,e.target.textContent);});
 
-async function syncToCloud(){if(!canEdit()||!visionBoardClient)return;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
- try{const rows=cards.map((c,i)=>({id:isUuid(c.id)?c.id:crypto.randomUUID(),user_id:currentUser.id,title:c.title,phrase:c.phrase||"",goal:c.goal||"",tag:c.tag||"",image:c.image||"",position:i,x:c.x??null,y:c.y??null,w:c.w??null,steps:c.steps||[]}));
+// Only one sync runs at a time, so an older save can never overwrite a newer one.
+async function syncToCloud(){while(syncRunning)await syncRunning;syncRunning=runSync();try{return await syncRunning;}finally{syncRunning=null;}}
+async function saveNow(){clearTimeout(syncTimer);if(syncRunning)await syncRunning;return !unsaved||!canEdit()||await syncToCloud();}
+window.addEventListener("beforeunload",e=>{if(unsaved)e.preventDefault();});
+async function runSync(){if(!canEdit()||!visionBoardClient)return false;unsaved=false;let idsChanged=false;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
+ try{const rows=cards.map((c,i)=>({id:isUuid(c.id)?c.id:crypto.randomUUID(),user_id:currentUser.id,title:c.title,phrase:c.phrase||"",goal:c.goal||"",tag:c.tag||"",image:c.image||"",position:i,x:c.x??null,y:c.y??null,w:c.w??null,steps:c.steps??null}));
   // Keep IDs stable in the browser after converting older starter-card IDs.
-  rows.forEach((r,i)=>cards[i].id=r.id);
+  rows.forEach((r,i)=>{if(cards[i].id!==r.id){cards[i].id=r.id;idsChanged=true;}});
+  if(idsChanged)render();
   if(rows.length){const {error}=await visionBoardClient.from("vision_board_cards").upsert(rows,{onConflict:"id"});if(error)throw error;}
   let cleanup=visionBoardClient.from("vision_board_cards").delete().eq("user_id",currentUser.id);
   if(rows.length)cleanup=cleanup.not("id","in","("+rows.map(r=>r.id).join(",")+")");
   const {error:delError}=await cleanup;if(delError)throw delError;
-  localSave();render();status.textContent="Synced to your Supabase account · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
- }catch(err){console.error(err);status.textContent="Cloud sync failed: "+(err.message||"Check your connection and table permissions.");}}
+  localSave();status.textContent="Synced to your Supabase account · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});return true;
+ }catch(err){unsaved=true;console.error(err);status.textContent="Cloud sync failed: "+(err.message||"Check your connection and table permissions.");return false;}}
 function isUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v||"");}
 async function loadCloudBoard(user){const version=++loadVersion;clearTimeout(syncTimer);currentUser=user;cloudLoaded=false;viewingPublic=true;cards=cloneCards(publicCards);render();document.getElementById("signOutBtn").hidden=false;document.getElementById("signInBtn").hidden=true;document.getElementById("signUpBtn").hidden=true;document.getElementById("authEmail").disabled=true;document.getElementById("authPassword").disabled=true;setAuthStatus("Signed in as "+user.email+". Loading your cloud board…");
  const {data,error}=await visionBoardClient.from("vision_board_cards").select("*").eq("user_id",user.id).order("position");if(version!==loadVersion)return;if(error){setAuthStatus("Could not load your board: "+error.message);return;}
- if(data&&data.length){cards=data.map(r=>({id:r.id,title:r.title,phrase:r.phrase,goal:r.goal,tag:r.tag,image:r.image,x:r.x,y:r.y,w:r.w,steps:r.steps||[]}));viewingPublic=false;cloudLoaded=true;localSave();render();document.getElementById("saveStatus").textContent="Loaded from your cloud account.";}
- else{cards=cloneCards(starter);viewingPublic=false;cloudLoaded=true;render();setAuthStatus("New board created. Saving starter cards…");await syncToCloud();}
+ if(data&&data.length){cards=data.map(r=>({id:r.id,title:r.title,phrase:r.phrase,goal:r.goal,tag:r.tag,image:r.image,x:r.x,y:r.y,w:r.w,steps:Array.isArray(r.steps)?r.steps:null}));viewingPublic=false;cloudLoaded=true;localSave();render();document.getElementById("saveStatus").textContent="Loaded from your cloud account.";}
+ else{cards=cloneCards(starter);viewingPublic=false;cloudLoaded=true;render();setAuthStatus("New board created. Saving starter cards…");if(!await syncToCloud()){setAuthStatus("Signed in, but your board could not be saved to the cloud. Use Export backup to keep a copy.");return;}}
  setAuthStatus("Cloud sync is active for "+user.email+".");}
 async function initAuth(){if(!supabaseConfigured){setAuthStatus("Add your Supabase Project URL and Publishable Key in the code to enable cloud sync.");return;}
  const {data:{session}}=await visionBoardClient.auth.getSession();if(session?.user)await loadCloudBoard(session.user);
- visionBoardClient.auth.onAuthStateChange((event,session)=>{if(event==="INITIAL_SESSION")return;if(session?.user){setTimeout(()=>loadCloudBoard(session.user),0);}else{++loadVersion;clearTimeout(syncTimer);currentUser=null;cloudLoaded=false;viewingPublic=true;cards=cloneCards(publicCards);render();document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
+ visionBoardClient.auth.onAuthStateChange((event,session)=>{if(event==="INITIAL_SESSION")return;if(session?.user){if(currentUser?.id===session.user.id&&cloudLoaded)return;setTimeout(()=>loadCloudBoard(session.user),0);}else{++loadVersion;clearTimeout(syncTimer);unsaved=false;currentUser=null;cloudLoaded=false;viewingPublic=true;cards=cloneCards(publicCards);render();document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
 }
 document.getElementById("signInBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){setAuthStatus("Enter your email address and password first.");return;}setAuthStatus("Signing in…");const {error}=await visionBoardClient.auth.signInWithPassword({email,password});if(error)setAuthStatus(error.message);};
-document.getElementById("signUpBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){setAuthStatus("Enter your email and a password of at least 8 characters.");return;}setAuthStatus("Creating your account…");const {data,error}=await visionBoardClient.auth.signUp({email,password});if(error)setAuthStatus(error.message);else if(data.session)setAuthStatus("Account created. Signing you in…");else setAuthStatus("Account created. Check your email for a confirmation link, then return here and sign in.");};
-document.getElementById("signOutBtn").onclick=async()=>{const {error}=await visionBoardClient.auth.signOut();if(error)setAuthStatus(error.message);};
+document.getElementById("signUpBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){setAuthStatus("Enter your email and a password of at least 8 characters.");return;}setAuthStatus("Creating your account…");const {data,error}=await visionBoardClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)setAuthStatus(error.message);else if(data.session)setAuthStatus("Account created. Signing you in…");else setAuthStatus("Account created. Check your email for a confirmation link, then return here and sign in.");};
+document.getElementById("signOutBtn").onclick=async()=>{if(!await saveNow()&&!confirm("Your latest changes are not saved to the cloud. Sign out anyway?"))return;const {error}=await visionBoardClient.auth.signOut();if(error)setAuthStatus(error.message);};
 // Public snapshot and personal action plans.
 function showPublic(){viewingPublic=true;cards=cloneCards(publicCards);render();}
 async function fetchPublic(){
@@ -325,7 +337,7 @@ async function fetchPublic(){
  }catch(e){console.warn("Public snapshot unavailable; showing built-in preview.",e.message);}
  if(!currentUser||viewingPublic)showPublic();else render();
 }
-document.getElementById("publicBtn").onclick=()=>{if(viewingPublic&&currentUser&&cloudLoaded){viewingPublic=false;loadCloudBoard(currentUser);}else showPublic();};
+document.getElementById("publicBtn").onclick=async()=>{if(!viewingPublic&&!await saveNow()){alert("Your latest changes are not saved to the cloud yet, so your board will stay open.");return;}if(viewingPublic&&currentUser&&cloudLoaded){viewingPublic=false;loadCloudBoard(currentUser);}else showPublic();};
 document.getElementById("publishBtn").onclick=async()=>{
  if(!canEdit()||currentUser.id!==publicOwnerId)return;
  if(!confirm("Publish your current board for anyone to view? Do not publish private information."))return;
@@ -362,7 +374,7 @@ function preparePrint(){
   const grid=sheet.querySelector(".print-grid");
   shuffled.slice(page*6,page*6+6).forEach(c=>{
    const el=document.createElement("article");el.className="print-card";el.style.setProperty("--tilt",(Math.random()*6-3).toFixed(2)+"deg");
-   if(c.image){const img=document.createElement("img");img.src=c.image;img.alt=c.title||"";el.appendChild(img);}
+   if(c.image){const img=document.createElement("img");img.src=c.image;img.alt=c.title||"";img.onerror=()=>{img.remove();el.classList.add("no-photo");};el.appendChild(img);}else el.classList.add("no-photo");
    const add=(cls,value)=>{if(!value)return;const x=document.createElement(cls==="title"?"h2":"p");if(cls!=="title")x.className=cls;x.textContent=value;el.appendChild(x);};
    add("tag",c.tag||"Vision");add("title",c.title);add("phrase",c.phrase);add("goal",c.goal);
    const steps=stepsFor(c);if(steps.length){const ul=document.createElement("ul");ul.className="steps";steps.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li);});el.appendChild(ul);}
@@ -380,5 +392,6 @@ window.addEventListener("beforeprint",()=>{if(!document.getElementById("printEdi
 window.addEventListener("afterprint",()=>document.getElementById("printEdition").replaceChildren());
 
 </script>
-<div id="printEdition" aria-hidden="true"></div>\n</body>
+<div id="printEdition" aria-hidden="true"></div>
+</body>
 </html>
