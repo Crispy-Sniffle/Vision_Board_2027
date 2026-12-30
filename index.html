@@ -69,6 +69,83 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
  .board.grid{grid-template-columns:repeat(3,1fr);gap:10px}
  .card{break-inside:avoid;box-shadow:none}.card img{height:130px}
 }
+
+[hidden]{display:none!important}
+.card{cursor:default;user-select:auto}
+.card[draggable=true]{cursor:grab}
+.action-btn{margin-top:12px;width:100%;color:#344c3b;border-color:#a4ad9a}
+.action-list{display:grid;gap:12px;margin:16px 0}
+.action-list label{display:flex;gap:10px;align-items:flex-start;font:15px/1.4 Arial,sans-serif}
+.action-list input{display:block;accent-color:#71836c}
+.progress-track{height:8px;background:#e2dccd;border-radius:8px;overflow:hidden}
+.progress-fill{height:100%;background:#71836c;transition:width .2s}
+.mode-note{font:12px/1.5 Arial,sans-serif;color:var(--muted)}
+
+/* Account controls belong below the board, not in the showcase header. */
+.auth-panel{
+  max-width:560px;
+  margin:30px auto 0;
+  padding:14px 16px;
+  background:#fff9eb;
+  border:1px solid var(--line);
+  box-shadow:0 3px 12px #3b302510;
+}
+.auth-panel strong{font-size:15px}
+.auth-panel input{font-size:13px}
+.auth-panel .status{line-height:1.4}
+@media print{
+  .auth-panel,.action-btn{display:none!important}
+  .board.canvas{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:10px;
+    min-height:0!important;
+    height:auto!important;
+    overflow:visible!important;
+    background:transparent!important;
+    border:0!important;
+  }
+  .board.canvas .card{
+    position:static!important;
+    width:auto!important;
+    left:auto!important;
+    top:auto!important;
+    transform:none!important;
+  }
+  .board.canvas .card .resize{display:none!important}
+  .board.canvas .card img{height:130px}
+  .board{min-height:0!important}
+}
+
+/* Editorial account and print edition */
+.auth-panel{position:relative;max-width:510px;margin:48px auto 12px;padding:26px;background:#f8f2e5;border:1px solid #cbbba1;border-radius:3px;box-shadow:4px 5px 0 #ded5c3;transform:rotate(-.35deg)}
+.auth-panel:before{content:"";position:absolute;top:-9px;left:42%;width:75px;height:18px;background:#d8c8a8aa;transform:rotate(-4deg)}
+.auth-panel strong{display:block;font:600 23px Georgia,serif;color:#283d36}
+.auth-panel input{border-radius:2px!important;background:#fffcf4!important}
+.auth-panel button{border-radius:2px}
+#printEdition{display:none}
+@media print{
+ @page{size:A4 portrait;margin:8mm}
+ body>header,body>main,body>dialog{display:none!important}
+ body{background:white!important;margin:0!important}
+ #printEdition{display:block!important;color:#283d36;font-family:Georgia,serif}
+ .print-page{height:280mm;box-sizing:border-box;break-after:page;position:relative;padding:9mm 6mm 5mm;background:#f8f3e8;overflow:hidden;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .print-page:last-child{break-after:auto}
+ .print-head{text-align:center;height:32mm}
+ .print-head small{font:9pt Arial,sans-serif;letter-spacing:3px}
+ .print-head h1{font-size:27pt;margin:3mm 0 1mm}
+ .print-head p{font-size:10pt;margin:0;letter-spacing:2px}
+ .print-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6mm 4mm;height:232mm;align-items:stretch}
+ .print-card{position:relative;box-sizing:border-box;min-width:0;min-height:0;padding:2.5mm 2.5mm 4mm;background:#fffdf7;box-shadow:1px 2px 5px #40392b40;transform:rotate(var(--tilt));display:flex;flex-direction:column;overflow:hidden}
+ .print-card:before{content:"";position:absolute;top:0;left:37%;width:26%;height:4mm;background:#d8c9a9aa;transform:rotate(-6deg);z-index:2}
+ .print-card img{width:100%;height:42%;object-fit:cover;display:block}
+ .print-card .tag{font:7pt Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;margin:2mm 0 1mm}
+ .print-card h2{font-size:14pt;line-height:1.05;margin:0 0 1mm;overflow-wrap:anywhere}
+ .print-card .phrase{font-style:italic;font-size:10pt;line-height:1.15;margin:0 0 2mm}
+ .print-card .goal{font:8pt/1.25 Arial,sans-serif;margin:0;overflow-wrap:anywhere}
+ .print-card .steps{font:7pt/1.2 Arial,sans-serif;margin:1mm 0 0;padding-left:3mm;overflow-wrap:anywhere}
+ .print-foot{text-align:center;font:7pt Arial,sans-serif;letter-spacing:2px;margin-top:3mm}
+}
 </style>
 </head>
 <body>
@@ -77,7 +154,7 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
  <div class="actions">
   <button id="gridBtn" class="active" type="button">Grid view</button>
   <button id="canvasBtn" type="button">Free-form canvas</button>
-  <button id="addBtn" class="primary" type="button">＋ Add card</button>
+  <button id="publicBtn" type="button" hidden>View public board</button><button id="publishBtn" type="button" hidden>Publish my board</button><button id="addBtn" class="primary" type="button">＋ Add card</button>
   <button id="printBtn" type="button">Print / PDF</button>
   <button id="exportBtn" type="button">Export backup</button>
   <label class="file-label" for="importFile">Import backup</label><input id="importFile" type="file" accept="application/json">
@@ -88,10 +165,17 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
   <div class="kicker">A new chapter · 2027</div>
   <h1>2027</h1>
   <div class="subtitle">BUILD · EXPLORE · EVOLVE</div>
-  <p class="intro" contenteditable="true" spellcheck="false" title="Click to edit this line">The year I build my future.</p>
+  <p class="intro">The year I build my future.</p>
  </section>
- <section id="authPanel" style="max-width:560px;margin:18px auto;padding:16px;background:#fff9eb;border:1px solid var(--line);box-shadow:var(--shadow)">
-  <strong>Cloud sync</strong>
+ 
+ <div class="toolbar">
+  <div class="hint" id="modeHint">Grid view · Drag cards to reorder. Select Edit to change a card.</div>
+  <div class="status" id="saveStatus" aria-live="polite">Your board saves automatically in this browser.</div>
+ </div>
+ <section id="board" class="board grid" aria-label="Your vision board"></section>
+ <footer>Dream big. Plan well. Make it happen.</footer>
+<section id="authPanel" class="auth-panel">
+  <strong>Cloud sync · Create your own board</strong>
   <p class="hint" style="margin:7px 0 12px">Sign in with your email to save and access this board across devices.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
    <input id="authEmail" type="email" autocomplete="email" placeholder="Email address" style="flex:1;min-width:180px;padding:10px;border:1px solid #cfc2ad;border-radius:6px;background:#fffdf7">
@@ -104,14 +188,12 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
   </div>
   <p id="authStatus" class="status" aria-live="polite" style="margin:10px 0 0">Not connected yet. Your board is currently saved in this browser.</p>
  </section>
- <div class="toolbar">
-  <div class="hint" id="modeHint">Grid view · Drag cards to reorder. Select Edit to change a card.</div>
-  <div class="status" id="saveStatus" aria-live="polite">Your board saves automatically in this browser.</div>
- </div>
- <section id="board" class="board grid" aria-label="Your vision board"></section>
- <footer>Dream big. Plan well. Make it happen.</footer>
 </main>
 
+<dialog id="actionDialog">
+ <div class="modal-head"><strong id="actionTitle"></strong><button id="actionClose" type="button" aria-label="Close action plan">✕</button></div>
+ <div class="modal-body"><div class="kicker">✦ FROM VISION TO REALITY</div><p id="actionPhrase" class="intro"></p><p class="mode-note" id="actionNote"></p><div class="action-list" id="actionList"></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><p class="status" id="progressText" aria-live="polite"></p></div>
+</dialog>
 <dialog id="editor">
  <div class="modal-head"><strong id="dialogTitle">Edit vision card</strong><button id="closeBtn" type="button">✕</button></div>
  <form id="cardForm">
@@ -119,6 +201,7 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
    <label class="field">Card title<input id="titleInput" maxlength="60" required></label>
    <label class="field">Short phrase<input id="phraseInput" maxlength="100"></label>
    <label class="field">Description<textarea id="goalInput" maxlength="300"></textarea></label>
+   <label class="field">Action steps (one per line)<textarea id="stepsInput" maxlength="800" placeholder="Plan my next step&#10;Take action&#10;Review progress"></textarea></label>
    <label class="field">Image URL (optional)<input id="urlInput" type="url" placeholder="https://…"></label>
    <label class="field">Or upload an image<input id="imageInput" type="file" accept="image/*"></label>
    <div class="hint">Tip: uploaded images stay in this browser's saved board. Large images may use significant browser storage.</div>
@@ -126,7 +209,35 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
   <div class="modal-actions"><button id="cancelBtn" type="button">Cancel</button><button class="primary" type="submit">Save card</button></div>
  </form>
 </dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+function preparePrint(){
+ const root=document.getElementById("printEdition");root.replaceChildren();
+ const shuffled=[...cards];
+ for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+ const total=Math.max(1,Math.ceil(shuffled.length/6));
+ for(let page=0;page<total;page++){
+  const sheet=document.createElement("section");sheet.className="print-page";
+  sheet.innerHTML='<header class="print-head"><small>THE VISION BOARD COLLECTION</small><h1>2027 — The Year I Build My Future</h1><p>BUILD · EXPLORE · EVOLVE</p></header><div class="print-grid"></div><footer class="print-foot">DREAM BIG · PLAN WELL · MAKE IT HAPPEN &nbsp; / &nbsp; '+(page+1)+' OF '+total+'</footer>';
+  const grid=sheet.querySelector(".print-grid");
+  shuffled.slice(page*6,page*6+6).forEach(c=>{
+   const el=document.createElement("article");el.className="print-card";el.style.setProperty("--tilt",(Math.random()*6-3).toFixed(2)+"deg");
+   if(c.image){const img=document.createElement("img");img.src=c.image;img.alt=c.title||"";el.appendChild(img);}
+   const add=(cls,value)=>{if(!value)return;const x=document.createElement(cls==="title"?"h2":"p");if(cls!=="title")x.className=cls;x.textContent=value;el.appendChild(x);};
+   add("tag",c.tag||"Vision");add("title",c.title);add("phrase",c.phrase);add("goal",c.goal);
+   const steps=stepsFor(c);if(steps.length){const ul=document.createElement("ul");ul.className="steps";steps.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li);});el.appendChild(ul);}
+   grid.appendChild(el);
+  });root.appendChild(sheet);
+ }
+}
+document.getElementById("printBtn").onclick=async()=>{
+ preparePrint();
+ const imgs=[...document.querySelectorAll("#printEdition img")];
+ await Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,2500))]);
+ window.print();
+};
+window.addEventListener("beforeprint",()=>{if(!document.getElementById("printEdition").children.length)preparePrint();});
+window.addEventListener("afterprint",()=>document.getElementById("printEdition").replaceChildren());
+</script>
 <script>
 // Add your Supabase Project URL and Publishable Key below. Never use a Secret Key here.
 const SUPABASE_URL = "https://eunbfiphyjpgravuvrht.supabase.co";
@@ -143,61 +254,130 @@ const starter = [
  {id:"finance",title:"Financial Growth",phrase:"Build wealth with intention.",goal:"Invest more thoughtfully and strengthen my long-term financial knowledge.",tag:"Finance",image:"https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900"}
 ];
 const board=document.getElementById("board"), editor=document.getElementById("editor");
-let cards=load(), mode="grid", editId=null, dragId=null, imageData=null, currentUser=null, syncTimer=null;
-function load(){try{const v=JSON.parse(localStorage.getItem("visionBoard2027"));return Array.isArray(v)&&v.length?v:starter.map(x=>({...x}));}catch{return starter.map(x=>({...x}));}}
-function localSave(){try{localStorage.setItem("visionBoard2027",JSON.stringify(cards));document.getElementById("saveStatus").textContent="Saved in this browser · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){document.getElementById("saveStatus").textContent="Storage is full. Export a backup and use smaller images.";}}
-function save(){localSave();if(currentUser){clearTimeout(syncTimer);syncTimer=setTimeout(syncToCloud,650);}}
+let cards=[], mode="grid", editId=null, dragId=null, imageData=null, currentUser=null, syncTimer=null;
+let publicCards=starter.map(x=>({...x})), publicOwnerId=null, viewingPublic=true, actionCard=null, loadVersion=0, cloudLoaded=false;
+const plans={
+career:["Refine my CV and professional portfolio","Apply for suitable IT and AI roles","Build and showcase practical projects","Prepare for technical interviews"],
+ai:["Learn the fundamentals of AI agents","Choose a real workflow to automate","Build and test an agent","Deploy and document the project"],
+travel:["Research destinations in the Netherlands and Kazakhstan","Check current visa requirements","Create a travel budget","Shortlist places to visit"],
+fitness:["Establish a consistent training routine","Plan balanced meals and recovery","Track strength and consistency","Review progress regularly"],
+learning:["Practise French regularly","Find beginner violin lessons","Schedule weekly practice","Review progress each month"],
+finance:["Review my income and expenses","Set a monthly savings target","Learn about investment risks and options","Review my progress regularly"]
+};
+const defaultPlans=[
+ ["Refine my CV","Apply for suitable IT and AI roles","Build and showcase practical projects","Prepare for technical interviews"],
+ ["Learn the fundamentals of AI agents","Choose a real workflow to automate","Build and test an agent","Deploy and document the project"],
+ ["Research destinations in the Netherlands and Kazakhstan","Check current visa requirements","Create a travel budget","Shortlist places to visit"],
+ ["Establish a consistent training routine","Plan balanced meals and recovery","Track strength and consistency","Review progress regularly"],
+ ["Practise French regularly","Find beginner violin lessons","Schedule weekly practice","Review progress each month"],
+ ["Review my income and expenses","Set a monthly savings target","Learn about investment risks and options","Review my progress regularly"]
+];
+starter.forEach((c,i)=>c.steps=defaultPlans[i]);
+function cloneCards(list){return list.map(c=>({...c,steps:Array.isArray(c.steps)?[...c.steps]:[]}));}
+function stepsFor(c){return Array.isArray(c.steps)&&c.steps.length?c.steps:(plans[c.id]||[]);}
+function canEdit(){return !!currentUser&&!viewingPublic&&cloudLoaded;}
+function updateMode(){
+ const edit=canEdit(), owner=!!currentUser&&currentUser.id===publicOwnerId;
+ ["addBtn","exportBtn"].forEach(id=>document.getElementById(id).hidden=!edit);
+ document.querySelector('label[for="importFile"]').hidden=!edit;
+ document.getElementById("publicBtn").hidden=!currentUser;
+ document.getElementById("publicBtn").textContent=viewingPublic?"Open my board":"View public board";
+ document.getElementById("publishBtn").hidden=!(edit&&owner);
+ document.querySelector(".intro").contentEditable=String(edit);
+ document.getElementById("saveStatus").textContent=viewingPublic?"Public board · Read-only":"Your personal board";
+}
+function load(){try{const v=JSON.parse(localStorage.getItem("visionBoard2027:"+currentUser?.id));return Array.isArray(v)&&v.length?v:starter.map(x=>({...x}));}catch{return starter.map(x=>({...x}));}}
+function localSave(){if(!canEdit())return;try{localStorage.setItem("visionBoard2027:"+currentUser?.id,JSON.stringify(cards));document.getElementById("saveStatus").textContent="Saved in this browser · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){document.getElementById("saveStatus").textContent="Storage is full. Export a backup and use smaller images.";}}
+function save(){if(!canEdit())return;localSave();if(currentUser){clearTimeout(syncTimer);syncTimer=setTimeout(syncToCloud,650);}}
 function setAuthStatus(message){document.getElementById("authStatus").textContent=message;}
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function render(){
- board.className="board "+mode;board.innerHTML="";
- cards.forEach((c,i)=>{const el=document.createElement("article");el.className="card";el.draggable=mode==="grid";el.dataset.id=c.id;
+ board.className="board "+mode;board.innerHTML="";updateMode();
+ cards.forEach((c,i)=>{const el=document.createElement("article");el.className="card";el.draggable=mode==="grid"&&canEdit();el.dataset.id=c.id;
   if(mode==="canvas"){el.style.left=(c.x??(3+(i%3)*32))+"%";el.style.top=(c.y??(3+Math.floor(i/3)*43))+"%";el.style.width=(c.w??28)+"%";}
-  el.innerHTML=`<span class="tag">${esc(c.tag||"Vision")}</span><img src="${esc(c.image||"")}" alt="${esc(c.title)}" onerror="this.style.opacity='.2';this.alt='Add an image using Edit';"><h2>${esc(c.title)}</h2><p class="phrase">${esc(c.phrase||"")}</p><p class="goal">${esc(c.goal||"")}</p><div class="card-tools"><button type="button" data-edit="${esc(c.id)}">Edit</button><button type="button" data-delete="${esc(c.id)}">Delete</button></div>${mode==="canvas"?'<span class="resize" title="Resize card"></span>':""}`;board.appendChild(el);});
+  el.innerHTML=`<span class="tag">${esc(c.tag||"Vision")}</span><img src="${esc(c.image||"")}" alt="${esc(c.title)}" onerror="this.style.opacity='.2';this.alt='Add an image using Edit';"><h2>${esc(c.title)}</h2><p class="phrase">${esc(c.phrase||"")}</p><p class="goal">${esc(c.goal||"")}</p><button class="action-btn" type="button" data-action="${esc(c.id)}">✦ From vision to reality</button>${canEdit()?`<div class="card-tools"><button type="button" data-edit="${esc(c.id)}">Edit</button><button type="button" data-delete="${esc(c.id)}">Delete</button></div>`:""}${mode==="canvas"&&canEdit()?'<span class="resize" title="Resize card"></span>':""}`;board.appendChild(el);});
  document.getElementById("gridBtn").classList.toggle("active",mode==="grid");document.getElementById("canvasBtn").classList.toggle("active",mode==="canvas");
- document.getElementById("modeHint").textContent=mode==="grid"?"Grid view · Drag cards to reorder. Select Edit to change a card.":"Free-form canvas · Drag cards to position them; use the bottom-right handle to resize.";
+ document.getElementById("modeHint").textContent=canEdit()?(mode==="grid"?"Grid view · Drag cards to reorder. Select Edit to change a card.":"Free-form canvas · Drag cards to position them; use the bottom-right handle to resize."):"Explore this board and open any action plan. Sign in to create your own.";
 }
-function openEditor(id){editId=id;imageData=null;const c=cards.find(x=>x.id===id)||{title:"",phrase:"",goal:"",tag:"New idea",image:""};document.getElementById("dialogTitle").textContent=id?"Edit vision card":"Add a vision card";titleInput.value=c.title;phraseInput.value=c.phrase;goalInput.value=c.goal;urlInput.value=c.image?.startsWith("data:")?"":(c.image||"");imageInput.value="";editor.showModal();}
+function openEditor(id){if(!canEdit())return;editId=id;imageData=null;const c=cards.find(x=>x.id===id)||{title:"",phrase:"",goal:"",tag:"New idea",image:""};document.getElementById("dialogTitle").textContent=id?"Edit vision card":"Add a vision card";titleInput.value=c.title;phraseInput.value=c.phrase;goalInput.value=c.goal;document.getElementById("stepsInput").value=stepsFor(c).join("\n");urlInput.value=c.image?.startsWith("data:")?"":(c.image||"");imageInput.value="";editor.showModal();}
 const titleInput=document.getElementById("titleInput"),phraseInput=document.getElementById("phraseInput"),goalInput=document.getElementById("goalInput"),urlInput=document.getElementById("urlInput"),imageInput=document.getElementById("imageInput");
 document.getElementById("addBtn").onclick=()=>openEditor(null);document.getElementById("closeBtn").onclick=()=>editor.close();document.getElementById("cancelBtn").onclick=()=>editor.close();
 document.getElementById("gridBtn").onclick=()=>{mode="grid";render();};document.getElementById("canvasBtn").onclick=()=>{mode="canvas";render();};document.getElementById("printBtn").onclick=()=>window.print();
 document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(cards,null,2)],{type:"application/json"});download(blob,"my-2027-vision-board.json");};
-document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();cards=data;save();render();}catch{alert("That backup file could not be read.");}e.target.value="";};
+document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f||!canEdit())return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();cards=data;save();render();}catch{alert("That backup file could not be read.");}e.target.value="";};
 function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
 imageInput.onchange=()=>{const f=imageInput.files[0];if(!f)return;if(f.size>2_500_000){alert("Please choose an image smaller than 2.5 MB for reliable saving.");imageInput.value="";return;}const r=new FileReader();r.onload=()=>imageData=r.result;r.readAsDataURL(f);};
-document.getElementById("cardForm").onsubmit=e=>{e.preventDefault();let c=cards.find(x=>x.id===editId);if(!c){c={id:crypto.randomUUID(),tag:"My goal"};cards.push(c);}c.title=titleInput.value.trim();c.phrase=phraseInput.value.trim();c.goal=goalInput.value.trim();if(imageData)c.image=imageData;else if(urlInput.value.trim())c.image=urlInput.value.trim();save();render();editor.close();};
-board.addEventListener("click",e=>{const ed=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(ed)openEditor(ed.dataset.edit);if(del&&confirm("Delete this card?")){cards=cards.filter(c=>c.id!==del.dataset.delete);save();render();}});
-board.addEventListener("dragstart",e=>{const el=e.target.closest(".card");if(!el||mode!=="grid")return;dragId=el.dataset.id;el.classList.add("dragging");e.dataTransfer.effectAllowed="move";});
+document.getElementById("cardForm").onsubmit=e=>{e.preventDefault();if(!canEdit())return;let c=cards.find(x=>x.id===editId);if(!c){c={id:crypto.randomUUID(),tag:"My goal"};cards.push(c);}c.title=titleInput.value.trim();c.phrase=phraseInput.value.trim();c.goal=goalInput.value.trim();c.steps=document.getElementById("stepsInput").value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,12);if(imageData)c.image=imageData;else if(urlInput.value.trim())c.image=urlInput.value.trim();save();render();editor.close();};
+board.addEventListener("click",e=>{const act=e.target.closest("[data-action]"),ed=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(act)openAction(act.dataset.action);if(!canEdit())return;if(ed)openEditor(ed.dataset.edit);if(del&&confirm("Delete this card?")){cards=cards.filter(c=>c.id!==del.dataset.delete);save();render();}});
+board.addEventListener("dragstart",e=>{const el=e.target.closest(".card");if(!el||mode!=="grid"||!canEdit())return;dragId=el.dataset.id;el.classList.add("dragging");e.dataTransfer.effectAllowed="move";});
 board.addEventListener("dragend",e=>{const el=e.target.closest(".card");if(el)el.classList.remove("dragging");dragId=null;});
-board.addEventListener("dragover",e=>{if(mode!=="grid"||!dragId)return;e.preventDefault();const target=e.target.closest(".card");if(!target||target.dataset.id===dragId)return;const from=cards.findIndex(c=>c.id===dragId),to=cards.findIndex(c=>c.id===target.dataset.id);const [item]=cards.splice(from,1);cards.splice(to,0,item);render();});
+board.addEventListener("dragover",e=>{if(mode!=="grid"||!dragId||!canEdit())return;e.preventDefault();const target=e.target.closest(".card");if(!target||target.dataset.id===dragId)return;const from=cards.findIndex(c=>c.id===dragId),to=cards.findIndex(c=>c.id===target.dataset.id);const [item]=cards.splice(from,1);cards.splice(to,0,item);render();});
 let moving=null;
-board.addEventListener("pointerdown",e=>{if(mode!=="canvas")return;const card=e.target.closest(".card");if(!card||e.target.closest("button"))return;const c=cards.find(x=>x.id===card.dataset.id);if(!c)return;const rect=board.getBoundingClientRect();const isResize=e.target.classList.contains("resize");moving={id:c.id,startX:e.clientX,startY:e.clientY,x:c.x??parseFloat(card.style.left),y:c.y??parseFloat(card.style.top),w:c.w??parseFloat(card.style.width),rect,isResize};card.setPointerCapture(e.pointerId);});
-board.addEventListener("pointermove",e=>{if(!moving)return;const c=cards.find(x=>x.id===moving.id);const dx=(e.clientX-moving.startX)/moving.rect.width*100,dy=(e.clientY-moving.startY)/moving.rect.height*100;if(moving.isResize)c.w=Math.max(20,Math.min(48,moving.w+dx));else{c.x=Math.max(0,Math.min(72,moving.x+dx));c.y=Math.max(0,Math.min(85,moving.y+dy));}const el=board.querySelector(`[data-id="${moving.id}"]`);if(el){el.style.left=c.x+"%";el.style.top=c.y+"%";el.style.width=c.w+"%";}});
+board.addEventListener("pointerdown",e=>{if(mode!=="canvas"||!canEdit())return;const card=e.target.closest(".card");if(!card||e.target.closest("button"))return;const c=cards.find(x=>x.id===card.dataset.id);if(!c)return;const rect=board.getBoundingClientRect();const isResize=e.target.classList.contains("resize");moving={id:c.id,startX:e.clientX,startY:e.clientY,x:c.x??parseFloat(card.style.left),y:c.y??parseFloat(card.style.top),w:c.w??parseFloat(card.style.width),rect,isResize};card.setPointerCapture(e.pointerId);});
+board.addEventListener("pointermove",e=>{if(!moving||!canEdit())return;const c=cards.find(x=>x.id===moving.id);const dx=(e.clientX-moving.startX)/moving.rect.width*100,dy=(e.clientY-moving.startY)/moving.rect.height*100;if(moving.isResize)c.w=Math.max(20,Math.min(48,moving.w+dx));else{c.x=Math.max(0,Math.min(72,moving.x+dx));c.y=Math.max(0,Math.min(85,moving.y+dy));}const el=board.querySelector(`[data-id="${moving.id}"]`);if(el){el.style.left=c.x+"%";el.style.top=c.y+"%";el.style.width=c.w+"%";}});
 board.addEventListener("pointerup",()=>{if(moving){save();moving=null;}});
-document.querySelector(".intro").addEventListener("input",e=>{localStorage.setItem("visionBoardSubtitle",e.target.textContent);});document.querySelector(".intro").textContent=localStorage.getItem("visionBoardSubtitle")||"The year I build my future.";
+document.querySelector(".intro").addEventListener("input",e=>{if(canEdit())localStorage.setItem("visionBoardSubtitle:"+currentUser.id,e.target.textContent);});document.querySelector(".intro").textContent="The year I build my future.";
 
-async function syncToCloud(){if(!currentUser||!visionBoardClient)return;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
- try{const rows=cards.map((c,i)=>({id:isUuid(c.id)?c.id:crypto.randomUUID(),user_id:currentUser.id,title:c.title,phrase:c.phrase||"",goal:c.goal||"",tag:c.tag||"",image:c.image||"",position:i,x:c.x??null,y:c.y??null,w:c.w??null}));
+async function syncToCloud(){if(!canEdit()||!visionBoardClient)return;const status=document.getElementById("saveStatus");status.textContent="Syncing to cloud…";
+ try{const rows=cards.map((c,i)=>({id:isUuid(c.id)?c.id:crypto.randomUUID(),user_id:currentUser.id,title:c.title,phrase:c.phrase||"",goal:c.goal||"",tag:c.tag||"",image:c.image||"",position:i,x:c.x??null,y:c.y??null,w:c.w??null,steps:c.steps||[]}));
   // Keep IDs stable in the browser after converting older starter-card IDs.
   rows.forEach((r,i)=>cards[i].id=r.id);
-  const {error:delError}=await visionBoardClient.from("vision_board_cards").delete().eq("user_id",currentUser.id);if(delError)throw delError;
-  if(rows.length){const {error}=await visionBoardClient.from("vision_board_cards").insert(rows);if(error)throw error;}
-  localSave();status.textContent="Synced to your Supabase account · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  if(rows.length){const {error}=await visionBoardClient.from("vision_board_cards").upsert(rows,{onConflict:"id"});if(error)throw error;}
+  let cleanup=visionBoardClient.from("vision_board_cards").delete().eq("user_id",currentUser.id);
+  if(rows.length)cleanup=cleanup.not("id","in","("+rows.map(r=>r.id).join(",")+")");
+  const {error:delError}=await cleanup;if(delError)throw delError;
+  localSave();render();status.textContent="Synced to your Supabase account · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
  }catch(err){console.error(err);status.textContent="Cloud sync failed: "+(err.message||"Check your connection and table permissions.");}}
 function isUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v||"");}
-async function loadCloudBoard(user){currentUser=user;document.getElementById("signOutBtn").hidden=false;document.getElementById("signInBtn").hidden=true;document.getElementById("signUpBtn").hidden=true;document.getElementById("authEmail").disabled=true;document.getElementById("authPassword").disabled=true;setAuthStatus("Signed in as "+user.email+". Loading your cloud board…");
- const {data,error}=await visionBoardClient.from("vision_board_cards").select("*").eq("user_id",user.id).order("position");if(error){setAuthStatus("Could not load your board: "+error.message);return;}
- if(data&&data.length){cards=data.map(r=>({id:r.id,title:r.title,phrase:r.phrase,goal:r.goal,tag:r.tag,image:r.image,x:r.x,y:r.y,w:r.w}));localSave();render();document.getElementById("saveStatus").textContent="Loaded from your cloud account.";}
- else{setAuthStatus("Your cloud board is empty. Uploading the cards currently saved in this browser…");await syncToCloud();}
+async function loadCloudBoard(user){const version=++loadVersion;clearTimeout(syncTimer);currentUser=user;cloudLoaded=false;viewingPublic=true;cards=cloneCards(publicCards);render();document.getElementById("signOutBtn").hidden=false;document.getElementById("signInBtn").hidden=true;document.getElementById("signUpBtn").hidden=true;document.getElementById("authEmail").disabled=true;document.getElementById("authPassword").disabled=true;setAuthStatus("Signed in as "+user.email+". Loading your cloud board…");
+ const {data,error}=await visionBoardClient.from("vision_board_cards").select("*").eq("user_id",user.id).order("position");if(version!==loadVersion)return;if(error){setAuthStatus("Could not load your board: "+error.message);return;}
+ if(data&&data.length){cards=data.map(r=>({id:r.id,title:r.title,phrase:r.phrase,goal:r.goal,tag:r.tag,image:r.image,x:r.x,y:r.y,w:r.w,steps:r.steps||[]}));viewingPublic=false;cloudLoaded=true;localSave();render();document.getElementById("saveStatus").textContent="Loaded from your cloud account.";}
+ else{cards=cloneCards(starter);viewingPublic=false;cloudLoaded=true;render();setAuthStatus("New board created. Saving starter cards…");await syncToCloud();}
  setAuthStatus("Cloud sync is active for "+user.email+".");}
 async function initAuth(){if(!supabaseConfigured){setAuthStatus("Add your Supabase Project URL and Publishable Key in the code to enable cloud sync.");return;}
  const {data:{session}}=await visionBoardClient.auth.getSession();if(session?.user)await loadCloudBoard(session.user);
- visionBoardClient.auth.onAuthStateChange((_event,session)=>{if(session?.user){setTimeout(()=>loadCloudBoard(session.user),0);}else{currentUser=null;document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
+ visionBoardClient.auth.onAuthStateChange((event,session)=>{if(event==="INITIAL_SESSION")return;if(session?.user){setTimeout(()=>loadCloudBoard(session.user),0);}else{++loadVersion;clearTimeout(syncTimer);currentUser=null;cloudLoaded=false;viewingPublic=true;cards=cloneCards(publicCards);render();document.getElementById("signOutBtn").hidden=true;document.getElementById("signInBtn").hidden=false;document.getElementById("signUpBtn").hidden=false;document.getElementById("authEmail").disabled=false;document.getElementById("authPassword").disabled=false;setAuthStatus("Signed out. This browser copy remains available locally.");}});
 }
 document.getElementById("signInBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){setAuthStatus("Enter your email address and password first.");return;}setAuthStatus("Signing in…");const {error}=await visionBoardClient.auth.signInWithPassword({email,password});if(error)setAuthStatus(error.message);};
 document.getElementById("signUpBtn").onclick=async()=>{const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){setAuthStatus("Enter your email and a password of at least 8 characters.");return;}setAuthStatus("Creating your account…");const {data,error}=await visionBoardClient.auth.signUp({email,password});if(error)setAuthStatus(error.message);else if(data.session)setAuthStatus("Account created. Signing you in…");else setAuthStatus("Account created. Check your email for a confirmation link, then return here and sign in.");};
 document.getElementById("signOutBtn").onclick=async()=>{const {error}=await visionBoardClient.auth.signOut();if(error)setAuthStatus(error.message);};
-render();localSave();initAuth();
+// Public snapshot and personal action plans.
+function showPublic(){viewingPublic=true;cards=cloneCards(publicCards);render();}
+async function fetchPublic(){
+ if(!visionBoardClient)return;
+ try{
+  const {data,error}=await visionBoardClient.from("vision_board_public").select("owner_id,cards").eq("id",1).maybeSingle();
+  if(error)throw error;
+  if(data){publicOwnerId=data.owner_id;if(Array.isArray(data.cards)&&data.cards.length)publicCards=cloneCards(data.cards);}
+ }catch(e){console.warn("Public snapshot unavailable; showing built-in preview.",e.message);}
+ if(!currentUser||viewingPublic)showPublic();else render();
+}
+document.getElementById("publicBtn").onclick=()=>{if(viewingPublic&&currentUser&&cloudLoaded){viewingPublic=false;loadCloudBoard(currentUser);}else showPublic();};
+document.getElementById("publishBtn").onclick=async()=>{
+ if(!canEdit()||currentUser.id!==publicOwnerId)return;
+ if(!confirm("Publish your current board for anyone to view? Do not publish private information."))return;
+ const snapshot=cards.map(c=>({...c,steps:stepsFor(c)}));
+ const {data,error}=await visionBoardClient.from("vision_board_public").update({cards:snapshot,updated_at:new Date().toISOString()}).eq("id",1).select("id");
+ if(error||!data?.length){setAuthStatus("Publishing failed: "+(error?.message||"Owner permission missing"));return;}
+ publicCards=cloneCards(snapshot);setAuthStatus("Your public board is published. Visitors can now see this version.");
+};
+function progressKey(c){return "visionActions:"+currentUser?.id+":"+c.id;}
+function openAction(id){
+ const c=cards.find(c=>c.id===id);if(!c)return;actionCard=c;
+ document.getElementById("actionTitle").textContent=c.title;
+ document.getElementById("actionPhrase").textContent=c.phrase||"Every small step counts.";
+ document.getElementById("actionNote").textContent=canEdit()?"Tick your steps to track progress in this browser.":"Explore the steps behind this vision. Sign in to track your own progress.";
+ drawAction();document.getElementById("actionDialog").showModal();
+}
+function drawAction(){
+ const list=document.getElementById("actionList"),steps=stepsFor(actionCard);list.replaceChildren();
+ let done=[];try{done=JSON.parse(localStorage.getItem(progressKey(actionCard))||"[]");}catch{}
+ steps.forEach((step,i)=>{const label=document.createElement("label"),check=document.createElement("input"),text=document.createElement("span");check.type="checkbox";check.checked=done.includes(i);check.disabled=!canEdit();text.textContent=step;label.append(check,text);list.append(label);check.onchange=()=>{if(!canEdit())return;done=check.checked?[...new Set([...done,i])]:done.filter(x=>x!==i);localStorage.setItem(progressKey(actionCard),JSON.stringify(done));drawAction();};});
+ document.getElementById("progressFill").style.width=(steps.length?100*done.length/steps.length:0)+"%";
+ document.getElementById("progressText").textContent=canEdit()?done.length+" of "+steps.length+" complete":steps.length+" steps to explore";
+}
+document.getElementById("actionClose").onclick=()=>document.getElementById("actionDialog").close();
+showPublic();fetchPublic();initAuth();
 </script>
-</body>
+<div id="printEdition" aria-hidden="true"></div>\n</body>
 </html>
