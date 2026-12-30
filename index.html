@@ -210,33 +210,6 @@ dialog::backdrop{background:#1b242bcc;backdrop-filter:blur(3px)}
  </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
-function preparePrint(){
- const root=document.getElementById("printEdition");root.replaceChildren();
- const shuffled=[...cards];
- for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
- const total=Math.max(1,Math.ceil(shuffled.length/6));
- for(let page=0;page<total;page++){
-  const sheet=document.createElement("section");sheet.className="print-page";
-  sheet.innerHTML='<header class="print-head"><small>THE VISION BOARD COLLECTION</small><h1>2027 — The Year I Build My Future</h1><p>BUILD · EXPLORE · EVOLVE</p></header><div class="print-grid"></div><footer class="print-foot">DREAM BIG · PLAN WELL · MAKE IT HAPPEN &nbsp; / &nbsp; '+(page+1)+' OF '+total+'</footer>';
-  const grid=sheet.querySelector(".print-grid");
-  shuffled.slice(page*6,page*6+6).forEach(c=>{
-   const el=document.createElement("article");el.className="print-card";el.style.setProperty("--tilt",(Math.random()*6-3).toFixed(2)+"deg");
-   if(c.image){const img=document.createElement("img");img.src=c.image;img.alt=c.title||"";el.appendChild(img);}
-   const add=(cls,value)=>{if(!value)return;const x=document.createElement(cls==="title"?"h2":"p");if(cls!=="title")x.className=cls;x.textContent=value;el.appendChild(x);};
-   add("tag",c.tag||"Vision");add("title",c.title);add("phrase",c.phrase);add("goal",c.goal);
-   const steps=stepsFor(c);if(steps.length){const ul=document.createElement("ul");ul.className="steps";steps.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li);});el.appendChild(ul);}
-   grid.appendChild(el);
-  });root.appendChild(sheet);
- }
-}
-document.getElementById("printBtn").onclick=async()=>{
- preparePrint();
- const imgs=[...document.querySelectorAll("#printEdition img")];
- await Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,2500))]);
- window.print();
-};
-window.addEventListener("beforeprint",()=>{if(!document.getElementById("printEdition").children.length)preparePrint();});
-window.addEventListener("afterprint",()=>document.getElementById("printEdition").replaceChildren());
 </script>
 <script>
 // Add your Supabase Project URL and Publishable Key below. Never use a Secret Key here.
@@ -302,7 +275,7 @@ function render(){
 function openEditor(id){if(!canEdit())return;editId=id;imageData=null;const c=cards.find(x=>x.id===id)||{title:"",phrase:"",goal:"",tag:"New idea",image:""};document.getElementById("dialogTitle").textContent=id?"Edit vision card":"Add a vision card";titleInput.value=c.title;phraseInput.value=c.phrase;goalInput.value=c.goal;document.getElementById("stepsInput").value=stepsFor(c).join("\n");urlInput.value=c.image?.startsWith("data:")?"":(c.image||"");imageInput.value="";editor.showModal();}
 const titleInput=document.getElementById("titleInput"),phraseInput=document.getElementById("phraseInput"),goalInput=document.getElementById("goalInput"),urlInput=document.getElementById("urlInput"),imageInput=document.getElementById("imageInput");
 document.getElementById("addBtn").onclick=()=>openEditor(null);document.getElementById("closeBtn").onclick=()=>editor.close();document.getElementById("cancelBtn").onclick=()=>editor.close();
-document.getElementById("gridBtn").onclick=()=>{mode="grid";render();};document.getElementById("canvasBtn").onclick=()=>{mode="canvas";render();};document.getElementById("printBtn").onclick=()=>window.print();
+document.getElementById("gridBtn").onclick=()=>{mode="grid";render();};document.getElementById("canvasBtn").onclick=()=>{mode="canvas";render();};
 document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(cards,null,2)],{type:"application/json"});download(blob,"my-2027-vision-board.json");};
 document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f||!canEdit())return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();cards=data;save();render();}catch{alert("That backup file could not be read.");}e.target.value="";};
 function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
@@ -378,6 +351,34 @@ function drawAction(){
 }
 document.getElementById("actionClose").onclick=()=>document.getElementById("actionDialog").close();
 showPublic();fetchPublic();initAuth();
+function preparePrint(){
+ const root=document.getElementById("printEdition");root.replaceChildren();
+ const shuffled=[...cards];
+ for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+ const total=Math.max(1,Math.ceil(shuffled.length/6));
+ for(let page=0;page<total;page++){
+  const sheet=document.createElement("section");sheet.className="print-page";
+  sheet.innerHTML='<header class="print-head"><small>THE VISION BOARD COLLECTION</small><h1>2027 — The Year I Build My Future</h1><p>BUILD · EXPLORE · EVOLVE</p></header><div class="print-grid"></div><footer class="print-foot">DREAM BIG · PLAN WELL · MAKE IT HAPPEN &nbsp; / &nbsp; '+(page+1)+' OF '+total+'</footer>';
+  const grid=sheet.querySelector(".print-grid");
+  shuffled.slice(page*6,page*6+6).forEach(c=>{
+   const el=document.createElement("article");el.className="print-card";el.style.setProperty("--tilt",(Math.random()*6-3).toFixed(2)+"deg");
+   if(c.image){const img=document.createElement("img");img.src=c.image;img.alt=c.title||"";el.appendChild(img);}
+   const add=(cls,value)=>{if(!value)return;const x=document.createElement(cls==="title"?"h2":"p");if(cls!=="title")x.className=cls;x.textContent=value;el.appendChild(x);};
+   add("tag",c.tag||"Vision");add("title",c.title);add("phrase",c.phrase);add("goal",c.goal);
+   const steps=stepsFor(c);if(steps.length){const ul=document.createElement("ul");ul.className="steps";steps.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li);});el.appendChild(ul);}
+   grid.appendChild(el);
+  });root.appendChild(sheet);
+ }
+}
+document.getElementById("printBtn").onclick=async()=>{
+ preparePrint();
+ const imgs=[...document.querySelectorAll("#printEdition img")];
+ await Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,2500))]);
+ window.print();
+};
+window.addEventListener("beforeprint",()=>{if(!document.getElementById("printEdition").children.length)preparePrint();});
+window.addEventListener("afterprint",()=>document.getElementById("printEdition").replaceChildren());
+
 </script>
 <div id="printEdition" aria-hidden="true"></div>\n</body>
 </html>
